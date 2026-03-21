@@ -1,10 +1,10 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import OpenAI from "openai";
 import fs from "fs";
 import path from "path";
 import mongoose from "mongoose";
+
 
 
 
@@ -28,31 +28,46 @@ import reminderRoutes from "./routes/reminders.js";
 
 app.use("/api/reminders", reminderRoutes);
 
-
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY, // .env file me store karna
-});
+import axios from "axios";
 
 app.post("/api/symptoms", async (req, res) => {
   try {
     const { symptom } = req.body;
 
-    const response = await client.chat.completions.create({
-      model: "gpt-4o-mini", // fast + smart
-      messages: [
-        { role: "system", content: "You are a medical assistant. Provide useful health advice but remind user to consult a doctor for serious issues." },
-        { role: "user", content: `My symptom: ${symptom}` }
-      ],
-    });
+    const response = await axios.post(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        model: "openai/gpt-3.5-turbo",
+        messages: [
+          {
+            role: "system",
+            content: "You are a helpful medical assistant. Give simple advice and tell when to see a doctor."
+          },
+          {
+            role: "user",
+            content: symptom
+          }
+        ],
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
 
-    const reply = response.choices[0].message.content;
+    const reply = response.data.choices[0].message.content;
+
     res.json({ reply });
+
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ reply: "⚠️ Error: Unable to fetch AI response." });
+    console.error("🔥 OPENROUTER ERROR:", err.response?.data || err.message);
+    res.status(500).json({
+      reply: "⚠️ AI error aa gaya"
+    });
   }
 });
-
 
 const DATA_DIR = path.resolve("./data");
 const HISTORY_FILE = path.join(DATA_DIR, "history.json");
@@ -183,6 +198,29 @@ app.delete("/api/reminders/:id", (req, res) => {
 
 
 const PORT = process.env.PORT || 5000;
+// app.post("/api/symptoms", (req, res) => {
+//   try {
+//     console.log("Incoming:", req.body);
+
+//     const { symptom } = req.body;
+
+//     if (!symptom) {
+//       return res.status(400).json({
+//         reply: "Please enter symptoms"
+//       });
+//     }
+
+//     const reply = `Based on "${symptom}", it seems like a mild issue. Stay hydrated and rest.`;
+
+//     res.json({ reply });
+
+//   } catch (err) {
+//     console.error("ERROR:", err);
+//     res.status(500).json({
+//       reply: "Server error"
+//     });
+//   }
+// });
 
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
